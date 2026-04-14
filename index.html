@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>곱셈 땅따먹기 (Multiplication Territory)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 2rem;
+            max-width: 900px;
+            width: 95%;
+            text-align: center;
+        }
+        .grid-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .cell {
+            aspect-ratio: 1 / 1;
+            background: #e2e8f0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            border: 4px solid transparent;
+        }
+        .cell:hover:not(.captured) {
+            transform: scale(1.05);
+            background: #cbd5e1;
+        }
+        .cell.captured-p1 {
+            background: #6366f1 !important;
+            color: white;
+            border-color: #4338ca;
+        }
+        .cell.captured-p2 {
+            background: #ef4444 !important;
+            color: white;
+            border-color: #b91c1c;
+        }
+        .cell.captured-cpu {
+            background: #10b981 !important;
+            color: white;
+            border-color: #047857;
+        }
+        .modal {
+            background: rgba(0,0,0,0.7);
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+        .bonus-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #fbbf24;
+            color: #000;
+            padding: 2px 6px;
+            border-radius: 50%;
+            font-size: 0.7rem;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 초기 설정 화면 -->
+    <div id="setup-screen" class="card">
+        <h1 class="text-4xl text-indigo-600 mb-6">⚔️ 곱셈 땅따먹기</h1>
+        
+        <div class="space-y-6">
+            <!-- 게임 모드 선택 -->
+            <div>
+                <p class="text-xl mb-2">1. 게임 모드</p>
+                <div class="flex justify-center gap-4">
+                    <button onclick="setMode('pvp')" id="btn-pvp" class="mode-btn px-6 py-2 bg-indigo-100 border-2 border-indigo-500 rounded-full hover:bg-indigo-500 hover:text-white transition">2인 대결 (짝꿍)</button>
+                    <button onclick="setMode('pvc')" id="btn-pvc" class="mode-btn px-6 py-2 bg-indigo-100 border-2 border-indigo-500 rounded-full hover:bg-indigo-500 hover:text-white transition">컴퓨터와 대결</button>
+                </div>
+            </div>
+
+            <!-- 난이도 선택 (컴퓨터 모드 시 노출) -->
+            <div id="cpu-difficulty" class="hidden">
+                <p class="text-xl mb-2">2. 컴퓨터 실력</p>
+                <div class="flex justify-center gap-4">
+                    <button onclick="setDifficulty('easy', event)" id="diff-easy" class="diff-btn px-4 py-2 bg-green-100 border-2 border-green-500 rounded-lg">못함</button>
+                    <button onclick="setDifficulty('normal', event)" id="diff-normal" class="diff-btn px-4 py-2 bg-yellow-100 border-2 border-yellow-500 rounded-lg">보통</button>
+                    <button onclick="setDifficulty('hard', event)" id="diff-hard" class="diff-btn px-4 py-2 bg-red-100 border-2 border-red-500 rounded-lg">잘함</button>
+                </div>
+            </div>
+
+            <!-- 문제 유형 선택 -->
+            <div>
+                <p class="text-xl mb-2">3. 곱셈 유형</p>
+                <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
+                    <button onclick="setType('gugu', event)" id="type-gugu" class="type-btn px-4 py-2 bg-blue-100 border-2 border-blue-500 rounded-lg">구구단</button>
+                    <button onclick="setType('2x1', event)" id="type-2x1" class="type-btn px-4 py-2 bg-blue-100 border-2 border-blue-500 rounded-lg">2자리 × 1자리</button>
+                    <button onclick="setType('3x1', event)" id="type-3x1" class="type-btn px-4 py-2 bg-blue-100 border-2 border-blue-500 rounded-lg">3자리 × 1자리</button>
+                    <button onclick="setType('2x2', event)" id="type-2x2" class="type-btn px-4 py-2 bg-blue-100 border-2 border-blue-500 rounded-lg">2자리 × 2자리</button>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="mt-8 px-12 py-4 bg-indigo-600 text-white text-2xl rounded-full hover:bg-indigo-700 shadow-lg transform hover:scale-105 transition">게임 시작!</button>
+        </div>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div id="game-screen" class="card hidden">
+        <div class="flex justify-between items-center mb-6">
+            <div id="p1-score-area" class="text-left p-3 rounded-xl bg-indigo-50 border-2 border-indigo-200">
+                <p class="text-lg">플레이어 1</p>
+                <p id="p1-score" class="text-3xl text-indigo-600">0점</p>
+            </div>
+            <div class="text-center">
+                <p id="turn-indicator" class="text-2xl font-bold text-gray-700">P1의 차례!</p>
+                <p id="game-info" class="text-sm text-gray-500 mt-1"></p>
+            </div>
+            <div id="p2-score-area" class="text-right p-3 rounded-xl bg-red-50 border-2 border-red-200">
+                <p id="p2-label" class="text-lg">플레이어 2</p>
+                <p id="p2-score" class="text-3xl text-red-600">0점</p>
+            </div>
+        </div>
+
+        <div id="board" class="grid-board">
+            <!-- 자바스크립트로 생성됨 -->
+        </div>
+        
+        <button onclick="location.reload()" class="mt-6 text-gray-500 hover:underline">다시 설정하기</button>
+    </div>
+
+    <!-- 문제 팝업 -->
+    <div id="quiz-modal" class="modal">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center">
+            <h2 id="modal-title" class="text-2xl mb-4 text-indigo-600">문제를 맞춰보세요!</h2>
+            <div id="bonus-alert" class="hidden mb-4 p-2 bg-yellow-100 border border-yellow-400 rounded-lg animate-bounce">
+                ✨ 보너스 타일! 점수 <span id="bonus-multiplier">2</span>배! ✨
+            </div>
+            <p id="question-text" class="text-5xl mb-8 font-mono tracking-widest">24 × 7</p>
+            <input type="number" id="answer-input" class="w-full text-3xl p-3 border-4 border-indigo-200 rounded-xl mb-6 text-center outline-none focus:border-indigo-500" placeholder="정답 입력">
+            <button id="submit-btn" class="w-full py-4 bg-indigo-600 text-white text-xl rounded-xl hover:bg-indigo-700 transition">확인</button>
+        </div>
+    </div>
+
+    <!-- 결과 안내 메시지 (커스텀) -->
+    <div id="msg-box" class="modal">
+        <div class="bg-white p-6 rounded-2xl text-center max-w-xs">
+            <p id="msg-text" class="text-xl mb-4"></p>
+            <button onclick="closeMsg()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg">확인</button>
+        </div>
+    </div>
+
+    <script>
+        // 게임 상태 관리
+        let state = {
+            mode: 'pvp',
+            difficulty: 'normal',
+            type: 'gugu',
+            p1Score: 0,
+            p2Score: 0,
+            turn: 1, // 1: P1, 2: P2/CPU
+            board: [],
+            currentCell: null,
+            isProcessing: false
+        };
+
+        const config = {
+            gugu: { name: '구구단', range1: [2, 9], range2: [1, 9] },
+            '2x1': { name: '2자리×1자리', range1: [10, 99], range2: [2, 9] },
+            '3x1': { name: '3자리×1자리', range1: [100, 999], range2: [2, 9] },
+            '2x2': { name: '2자리×2자리', range1: [10, 99], range2: [10, 99] }
+        };
+
+        // UI 핸들러
+        function setMode(mode) {
+            state.mode = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('bg-indigo-500', 'text-white'));
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            if (activeBtn) activeBtn.classList.add('bg-indigo-500', 'text-white');
+            document.getElementById('cpu-difficulty').style.display = mode === 'pvc' ? 'block' : 'none';
+        }
+
+        function setDifficulty(diff, event) {
+            state.difficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('ring-4', 'ring-black'));
+            if (event && event.target) {
+                event.target.classList.add('ring-4', 'ring-black');
+            } else {
+                const btn = document.getElementById(`diff-${diff}`);
+                if (btn) btn.classList.add('ring-4', 'ring-black');
+            }
+        }
+
+        function setType(type, event) {
+            state.type = type;
+            document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('bg-blue-500', 'text-white'));
+            if (event && event.target) {
+                event.target.classList.add('bg-blue-500', 'text-white');
+            } else {
+                const btn = document.getElementById(`type-${type}`);
+                if (btn) btn.classList.add('bg-blue-500', 'text-white');
+            }
+        }
+
+        function startGame() {
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            if (state.mode === 'pvc') {
+                document.getElementById('p2-label').innerText = `컴퓨터(${state.difficulty})`;
+            }
+            
+            document.getElementById('game-info').innerText = `${config[state.type].name} 모드`;
+            initBoard();
+        }
+
+        function initBoard() {
+            const boardContainer = document.getElementById('board');
+            boardContainer.innerHTML = '';
+            state.board = [];
+
+            for (let i = 0; i < 25; i++) {
+                let bonus = 1;
+                if (Math.random() < 0.15) {
+                    bonus = Math.random() < 0.3 ? 3 : 2;
+                }
+
+                const cellObj = {
+                    id: i,
+                    captured: null,
+                    bonus: bonus,
+                    question: generateQuestion()
+                };
+                state.board.push(cellObj);
+
+                const cellEl = document.createElement('div');
+                cellEl.className = 'cell';
+                cellEl.id = `cell-${i}`;
+                cellEl.innerHTML = '?';
+                cellEl.onclick = () => handleCellClick(i);
+                
+                boardContainer.appendChild(cellEl);
+            }
+            updateTurnUI();
+        }
+
+        function generateQuestion() {
+            const cfg = config[state.type];
+            const num1 = Math.floor(Math.random() * (cfg.range1[1] - cfg.range1[0] + 1)) + cfg.range1[0];
+            const num2 = Math.floor(Math.random() * (cfg.range2[1] - cfg.range2[0] + 1)) + cfg.range2[0];
+            return { n1: num1, n2: num2, ans: num1 * num2 };
+        }
+
+        function handleCellClick(index) {
+            if (state.isProcessing) return;
+            if (state.board[index].captured) return;
+            if (state.turn === 2 && state.mode === 'pvc') return;
+
+            openQuiz(index);
+        }
+
+        function openQuiz(index) {
+            state.currentCell = index;
+            const cell = state.board[index];
+            const modal = document.getElementById('quiz-modal');
+            const bonusAlert = document.getElementById('bonus-alert');
+            
+            document.getElementById('question-text').innerText = `${cell.question.n1} × ${cell.question.n2}`;
+            document.getElementById('answer-input').value = '';
+            
+            if (cell.bonus > 1) {
+                bonusAlert.classList.remove('hidden');
+                document.getElementById('bonus-multiplier').innerText = cell.bonus;
+            } else {
+                bonusAlert.classList.add('hidden');
+            }
+
+            modal.style.display = 'flex';
+            document.getElementById('answer-input').focus();
+        }
+
+        document.getElementById('submit-btn').onclick = checkAnswer;
+        document.getElementById('answer-input').onkeypress = (e) => {
+            if (e.key === 'Enter') checkAnswer();
+        };
+
+        function checkAnswer() {
+            const input = document.getElementById('answer-input').value;
+            const cell = state.board[state.currentCell];
+            const isCorrect = parseInt(input) === cell.question.ans;
+
+            document.getElementById('quiz-modal').style.display = 'none';
+
+            if (isCorrect) {
+                captureCell(state.currentCell, state.turn);
+                showMsg(cell.bonus > 1 ? `정답! 보너스 적용으로 ${cell.bonus * 10}점을 얻었습니다!` : "정답입니다! 10점을 획득합니다.");
+            } else {
+                showMsg(`틀렸습니다! 정답은 ${cell.question.ans}였습니다.`);
+                switchTurn();
+            }
+        }
+
+        function captureCell(index, player) {
+            const cell = state.board[index];
+            cell.captured = player;
+            const score = 10 * cell.bonus;
+
+            if (player === 1) {
+                state.p1Score += score;
+            } else {
+                state.p2Score += score;
+            }
+
+            const cellEl = document.getElementById(`cell-${index}`);
+            cellEl.classList.add(player === 1 ? 'captured-p1' : (state.mode === 'pvc' ? 'captured-cpu' : 'captured-p2'));
+            cellEl.innerHTML = `<span>${cell.question.ans}</span>`;
+            if (cell.bonus > 1) {
+                const badge = document.createElement('div');
+                badge.className = 'bonus-badge';
+                badge.innerText = `x${cell.bonus}`;
+                cellEl.appendChild(badge);
+            }
+
+            updateScoreUI();
+            
+            if (checkGameOver()) {
+                endGame();
+            } else {
+                switchTurn();
+            }
+        }
+
+        function switchTurn() {
+            state.turn = state.turn === 1 ? 2 : 1;
+            updateTurnUI();
+
+            if (state.turn === 2 && state.mode === 'pvc') {
+                state.isProcessing = true;
+                setTimeout(cpuPlay, 1500);
+            } else {
+                state.isProcessing = false;
+            }
+        }
+
+        function cpuPlay() {
+            const available = state.board.filter(c => !c.captured);
+            if (available.length === 0) return;
+
+            let target;
+            if (state.difficulty === 'hard') {
+                const bonusCells = available.filter(c => c.bonus > 1);
+                target = bonusCells.length > 0 ? bonusCells[0] : available[Math.floor(Math.random() * available.length)];
+            } else if (state.difficulty === 'normal') {
+                target = available[Math.floor(Math.random() * available.length)];
+            } else {
+                target = available[Math.floor(Math.random() * available.length)];
+            }
+
+            let accuracy = 0.5;
+            if (state.difficulty === 'normal') accuracy = 0.8;
+            if (state.difficulty === 'hard') accuracy = 0.95;
+
+            const isCorrect = Math.random() < accuracy;
+
+            if (isCorrect) {
+                captureCell(target.id, 2);
+            } else {
+                showMsg("컴퓨터가 정답을 맞추지 못했습니다!");
+                switchTurn();
+            }
+        }
+
+        function updateScoreUI() {
+            document.getElementById('p1-score').innerText = `${state.p1Score}점`;
+            document.getElementById('p2-score').innerText = `${state.p2Score}점`;
+        }
+
+        function updateTurnUI() {
+            const turnIndicator = document.getElementById('turn-indicator');
+            const p1Area = document.getElementById('p1-score-area');
+            const p2Area = document.getElementById('p2-score-area');
+
+            if (state.turn === 1) {
+                turnIndicator.innerText = "P1의 차례!";
+                p1Area.classList.add('ring-4', 'ring-indigo-400');
+                p2Area.classList.remove('ring-4', 'ring-red-400', 'ring-green-400');
+            } else {
+                const name = state.mode === 'pvc' ? '컴퓨터' : 'P2';
+                turnIndicator.innerText = `${name}의 차례!`;
+                p1Area.classList.remove('ring-4', 'ring-indigo-400');
+                p2Area.classList.add('ring-4', state.mode === 'pvc' ? 'ring-green-400' : 'ring-red-400');
+            }
+        }
+
+        function checkGameOver() {
+            return state.board.every(c => c.captured !== null);
+        }
+
+        function endGame() {
+            let winner = "";
+            if (state.p1Score > state.p2Score) winner = "플레이어 1 승리! 🎉";
+            else if (state.p1Score < state.p2Score) winner = state.mode === 'pvc' ? "컴퓨터 승리! 🤖" : "플레이어 2 승리! 🎉";
+            else winner = "무승부입니다! 🤝";
+
+            setTimeout(() => {
+                alert(`게임 종료!\n\n${winner}\nP1: ${state.p1Score}점 / P2: ${state.p2Score}점`);
+                location.reload();
+            }, 500);
+        }
+
+        function showMsg(text) {
+            document.getElementById('msg-text').innerText = text;
+            document.getElementById('msg-box').style.display = 'flex';
+        }
+
+        function closeMsg() {
+            document.getElementById('msg-box').style.display = 'none';
+        }
+
+        // 초기화 시 이벤트 객체 없이도 작동하도록 ID 기반 선택 로직 추가
+        window.onload = function() {
+            setMode('pvp');
+            setDifficulty('normal');
+            setType('gugu');
+        };
+    </script>
+</body>
+</html>
